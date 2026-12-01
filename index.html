@@ -363,6 +363,7 @@ function tap(id) {
   while (blank !== pos) { swapWithBlank(blank + step); count++; }
   moves += count;
   $("moves").textContent = moves;
+  audio(); // unlock sound on a tap so the bark can play on iPhone
   if (!timer) startTimer();
   if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
   render();
@@ -394,11 +395,70 @@ function win() {
   $("winLove").textContent = CONFIG.loveNotes[Math.floor(Math.random() * CONFIG.loveNotes.length)];
   $("win").classList.add("on");
   confetti();
+  woofSound();
   const w = document.createElement("div");
   w.className = "woof";
   w.textContent = "🐕 Woof! Woof!";
   board.appendChild(w);
   setTimeout(() => w.remove(), 2500);
+}
+
+// ---- Bark sound (synthesised, so there is no audio file to load) ----
+let actx = null;
+function audio() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+  } catch (e) { actx = null; }
+  return actx;
+}
+
+function bark(a, t, pitch) {
+  const out = a.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.6, t + 0.015);
+  out.gain.exponentialRampToValueAtTime(0.25, t + 0.09);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  out.connect(a.destination);
+
+  // "Mouth" filter that opens then closes: gives the woof its vowel shape
+  const mouth = a.createBiquadFilter();
+  mouth.type = "bandpass"; mouth.Q.value = 2.5;
+  mouth.frequency.setValueAtTime(500, t);
+  mouth.frequency.exponentialRampToValueAtTime(1100, t + 0.04);
+  mouth.frequency.exponentialRampToValueAtTime(450, t + 0.2);
+  mouth.connect(out);
+
+  // Voice: a rough tone whose pitch jumps up then falls away
+  [1, 1.5].forEach((mult, i) => {
+    const o = a.createOscillator();
+    o.type = i ? "square" : "sawtooth";
+    o.frequency.setValueAtTime(pitch * 0.8 * mult, t);
+    o.frequency.exponentialRampToValueAtTime(pitch * 1.25 * mult, t + 0.03);
+    o.frequency.exponentialRampToValueAtTime(pitch * 0.55 * mult, t + 0.2);
+    const g = a.createGain(); g.gain.value = i ? 0.25 : 0.7;
+    o.connect(g); g.connect(mouth);
+    o.start(t); o.stop(t + 0.22);
+  });
+
+  // A puff of breath for the rasp
+  const len = Math.floor(a.sampleRate * 0.2);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const n = a.createBufferSource(); n.buffer = buf;
+  const ng = a.createGain(); ng.gain.value = 0.35;
+  n.connect(ng); ng.connect(mouth);
+  n.start(t);
+}
+
+function woofSound() {
+  const a = audio();
+  if (!a) return;
+  try {
+    bark(a, a.currentTime + 0.05, 330);
+    bark(a, a.currentTime + 0.33, 300);
+  } catch (e) {}
 }
 
 function confetti() {
