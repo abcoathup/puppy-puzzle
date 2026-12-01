@@ -17,7 +17,8 @@
     --board: #f6d9c9;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -406,6 +407,10 @@ const peekOff = () => $("peek").classList.remove("on");
 peekBtn.addEventListener("pointerdown", peekOn);
 ["pointerup", "pointerleave", "pointercancel"].forEach(ev => peekBtn.addEventListener(ev, peekOff));
 peekBtn.addEventListener("contextmenu", e => e.preventDefault());
+
+// iOS ignores the CSS hints, so block page drags (pull-to-refresh, bounce) directly.
+// The whole game fits on one screen, so nothing needs to scroll.
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
 
 newDog();
 </script>
