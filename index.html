@@ -141,34 +141,32 @@
 
 <header>
   <h1 id="title">🐾 Puppy Puzzle</h1>
-  <div class="sub" id="sub">Fetching a good puppy…</div>
+  <div class="sub" id="sub">Fetching a good dog…</div>
 </header>
 
 <div class="stats">
   <div class="stat"><b id="moves">0</b><span>Moves</span></div>
   <div class="stat"><b id="time">0:00</b><span>Time</span></div>
   <div class="stat"><b id="best">–</b><span>Best</span></div>
-  <div class="stat"><b id="met">0</b><span>Puppies</span></div>
+  <div class="stat"><b id="met">0</b><span>Dogs met</span></div>
 </div>
 
 <div id="board">
   <div id="peek"><img alt=""></div>
-  <div id="loading"><div class="paw">🐕</div><div id="loadmsg">Fetching a good puppy…</div></div>
+  <div id="loading"><div class="paw">🐕</div><div id="loadmsg">Fetching a good dog…</div></div>
 </div>
 
 <div class="controls">
-  <button class="primary" id="newdog">New puppy 🐶</button>
+  <button class="primary" id="newdog">New dog 🐶</button>
   <button id="peekbtn">Hold to peek 👀</button>
 </div>
 
-<div class="credit" id="credit"></div>
-
 <div id="win">
   <div class="card">
-    <h2 id="winTitle">Good puppy! 🎉</h2>
+    <h2 id="winTitle">Good dog! 🎉</h2>
     <p id="winStats"></p>
     <div class="love" id="winLove"></div>
-    <button class="primary" id="again">Another puppy 🐶</button>
+    <button class="primary" id="again">Another dog 🐶</button>
   </div>
 </div>
 
@@ -181,8 +179,8 @@ const CONFIG = {
     "Happy anniversary, my love ❤️",
     "Every year with you is my favourite ❤️",
     "Still the best decision I ever made ❤️",
-    "Love you more than puppies love walks 🐕❤️",
-    "Here's to many more years (and many more puppies) ❤️"
+    "Love you more than dogs love walks 🐕❤️",
+    "Here's to many more years (and many more dogs) ❤️"
   ]
 };
 // -----------------------------------------------------------------------
@@ -192,7 +190,7 @@ const board = $("board");
 const n = 3;
 let state = [], tiles = [], blank = 0;
 let moves = 0, seconds = 0, timer = null, playing = false;
-let imgUrl = null, loadToken = 0;
+let imgUrl = null, breed = "", loadToken = 0;
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -208,53 +206,31 @@ function showBest() {
   $("best").textContent = b === null ? "–" : b;
 }
 
-// Puppy photos come from Wikimedia Commons: photos with "puppy" in the title,
-// in random order, minus a few things that are not actual puppies.
-const PUPPY_API = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
-  + "&generator=search&gsrnamespace=6&gsrlimit=40&gsrsort=random"
-  + "&gsrsearch=" + encodeURIComponent(
-      "intitle:puppy filemime:image/jpeg fileres:>700 "
-      + "-koons -bilbao -guggenheim -sculpture -statue -painting -drawing -illustration "
-      + "-hush -linux -toy -book -poster -grave -dead -taxidermy -museum")
-  + "&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=960";
-const SKIP = /koons|bilbao|sculpt|statue|paint|draw|illustr|engrav|toy|book|poster|grave|dead|taxiderm|museum|stamp|logo|sign|skull|skelet|surgery|wound|injur/i;
-let pool = [];
-const seen = new Set();
+function breedFromUrl(url) {
+  const m = /\/breeds\/([^/]+)\//.exec(url);
+  if (!m) return "";
+  return m[1].split("-").reverse()
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
 
 function preload(url) {
   return new Promise((res, rej) => {
     const im = new Image();
-    im.onload = () => (im.naturalWidth >= 300 && im.naturalHeight >= 300) ? res(url) : rej(new Error("small"));
+    im.onload = () => (im.naturalWidth >= 250 && im.naturalHeight >= 250) ? res(url) : rej(new Error("small"));
     im.onerror = () => rej(new Error("img"));
     im.src = url;
   });
 }
 
-async function refill() {
-  const r = await fetch(PUPPY_API, { cache: "no-store" });
-  const j = await r.json();
-  const pages = Object.values((j.query && j.query.pages) || {});
-  for (const p of pages) {
-    const i = p.imageinfo && p.imageinfo[0];
-    if (!i || !i.thumburl || seen.has(i.thumburl)) continue;
-    const ratio = i.width / i.height;
-    if (i.width < 700 || i.height < 700 || ratio < 0.6 || ratio > 1.8) continue;
-    if (SKIP.test(p.title)) continue;
-    pool.push({ url: i.thumburl, page: i.descriptionurl });
-  }
-  pool.sort(() => Math.random() - 0.5);
-}
-
+// Dog photos come from the Dog CEO API, which only serves breed photos of dogs
 async function fetchDog() {
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      if (!pool.length) await refill();
-      const pup = pool.pop();
-      if (!pup) continue;
-      seen.add(pup.url);
-      await preload(pup.url);
-      return pup;
-    } catch (e) { /* try the next one */ }
+      const r = await fetch("https://dog.ceo/api/breeds/image/random", { cache: "no-store" });
+      const j = await r.json();
+      if (j.status !== "success") throw new Error("api");
+      return await preload(j.message);
+    } catch (e) { /* try again */ }
   }
   return null;
 }
@@ -264,25 +240,18 @@ async function newDog() {
   stopTimer();
   playing = false;
   $("win").classList.remove("on");
-  $("loadmsg").textContent = "Fetching a good puppy…";
+  $("loadmsg").textContent = "Fetching a good dog…";
   $("loading").classList.add("on");
-  $("sub").textContent = "Fetching a good puppy…";
-  const pup = await fetchDog();
+  $("sub").textContent = "Fetching a good dog…";
+  const url = await fetchDog();
   if (token !== loadToken) return;
-  const url = pup ? pup.url : null;
   imgUrl = url;
+  breed = url ? breedFromUrl(url) : "";
   $("peek").querySelector("img").src = url || "";
   board.classList.toggle("noimg", !url);
   $("sub").textContent = url
-    ? "Put the puppy back together"
-    : "No signal for puppies — numbers for now. Tap New puppy to retry.";
-  $("credit").innerHTML = "";
-  if (pup && pup.page) {
-    const a = document.createElement("a");
-    a.href = pup.page; a.target = "_blank"; a.rel = "noopener";
-    a.textContent = "Photo: Wikimedia Commons";
-    $("credit").appendChild(a);
-  }
+    ? (breed ? "Meet the " + breed : "Meet today's dog")
+    : "No signal for dogs — numbers for now. Tap New dog to retry.";
   $("loading").classList.remove("on");
   start();
 }
@@ -403,7 +372,7 @@ function win() {
   store.set("pp_met", met);
   $("met").textContent = met;
   showBest();
-  $("winTitle").textContent = "Good puppy! 🎉";
+  $("winTitle").textContent = breed ? "You met the " + breed + "! 🎉" : "Good dog! 🎉";
   $("winStats").textContent = moves + " moves in " + fmt(seconds) + (isBest ? " — new best!" : "");
   $("winLove").textContent = CONFIG.loveNotes[Math.floor(Math.random() * CONFIG.loveNotes.length)];
   $("win").classList.add("on");
