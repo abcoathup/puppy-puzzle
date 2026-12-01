@@ -130,6 +130,21 @@
   #win .love { color: var(--accent-dark); font-weight: 700; font-size: 1.05rem; margin: 8px 0 12px; }
   #win button { width: 100%; }
 
+  .woof {
+    position: absolute; top: 10px; left: 50%; z-index: 8; pointer-events: none;
+    background: #fff; color: var(--ink); font-weight: 800; font-size: 1.05rem;
+    padding: 6px 14px; border-radius: 16px; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(74, 44, 42, 0.25);
+    animation: woof 2.4s ease both;
+  }
+  @keyframes woof {
+    0% { transform: translateX(-50%) scale(0); opacity: 0; }
+    12% { transform: translateX(-50%) scale(1.25) rotate(-6deg); opacity: 1; }
+    20% { transform: translateX(-50%) scale(1) rotate(4deg); }
+    28% { transform: translateX(-50%) scale(1.15) rotate(-3deg); }
+    36%, 85% { transform: translateX(-50%) scale(1); opacity: 1; }
+    100% { transform: translateX(-50%) scale(0.9); opacity: 0; }
+  }
   .confetti {
     position: fixed; top: -40px; z-index: 15; pointer-events: none;
     animation: fall linear forwards;
@@ -379,6 +394,11 @@ function win() {
   $("winLove").textContent = CONFIG.loveNotes[Math.floor(Math.random() * CONFIG.loveNotes.length)];
   $("win").classList.add("on");
   confetti();
+  const w = document.createElement("div");
+  w.className = "woof";
+  w.textContent = "🐕 Woof! Woof!";
+  board.appendChild(w);
+  setTimeout(() => w.remove(), 2500);
 }
 
 function confetti() {
