@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#fff4ec">
+<title>Puppy Puzzle</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐶</text></svg>">
+<style>
+  :root {
+    --bg: #fff4ec;
+    --ink: #4a2c2a;
+    --soft: #9c7b74;
+    --accent: #e8566f;
+    --accent-dark: #c93f58;
+    --card: #ffffff;
+    --board: #f6d9c9;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow-x: hidden;
+  }
+  header { text-align: center; margin-bottom: 10px; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: 0.01em; }
+  .sub { color: var(--soft); font-size: 0.9rem; margin-top: 2px; min-height: 1.2em; }
+
+  .stats {
+    display: flex; gap: 10px; width: min(92vw, 62vh, 480px); margin-bottom: 10px;
+  }
+  .stat {
+    flex: 1; background: var(--card); border-radius: 14px; padding: 6px 4px; text-align: center;
+    box-shadow: 0 2px 8px rgba(74, 44, 42, 0.07);
+  }
+  .stat b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 0.68rem; color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  #board {
+    position: relative;
+    width: min(92vw, 62vh, 480px);
+    aspect-ratio: 1;
+    background: var(--board);
+    border-radius: 18px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(74, 44, 42, 0.15);
+  }
+  .tile {
+    position: absolute; top: 0; left: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #ffe3d3;
+    transition: transform 0.16s ease-out;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; font-weight: 700; color: var(--accent-dark);
+  }
+  .tile img {
+    position: absolute; max-width: none;
+    object-fit: cover; pointer-events: none;
+  }
+  .tile::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--board); pointer-events: none; transition: box-shadow 0.5s ease;
+  }
+  .solved .tile::after { box-shadow: inset 0 0 0 0 transparent; }
+  .tile .num {
+    position: absolute; top: 4px; left: 4px; z-index: 2;
+    background: rgba(255,255,255,0.88); color: var(--ink);
+    font-size: 0.7rem; font-weight: 700; line-height: 1;
+    padding: 3px 6px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    display: none;
+  }
+  .show-nums .tile .num { display: block; }
+  .noimg .tile .num { display: none !important; }
+  .tile.last { opacity: 0; pointer-events: none; transition: opacity 0.5s ease 0.15s, transform 0.16s; }
+  .solved .tile { border-radius: 0; cursor: default; transition: all 0.5s ease; }
+  .solved .tile.last { opacity: 1; }
+  .solved .tile .num { display: none; }
+
+  #peek, #loading {
+    position: absolute; inset: 0; z-index: 5;
+    display: none; align-items: center; justify-content: center;
+  }
+  #peek img { width: 100%; height: 100%; object-fit: cover; }
+  #peek.on { display: flex; }
+  .solved:not(.noimg) #peek { display: flex; animation: fadein 0.4s ease 0.45s both; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  #loading { background: var(--board); flex-direction: column; gap: 8px; color: var(--soft); font-size: 0.95rem; }
+  #loading.on { display: flex; }
+  #loading .paw { font-size: 2.6rem; animation: bob 0.8s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateY(4px) rotate(-8deg); } to { transform: translateY(-6px) rotate(8deg); } }
+
+  .controls {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    width: min(92vw, 62vh, 480px); margin-top: 14px;
+  }
+  button {
+    font: inherit; font-weight: 700; font-size: 1rem;
+    border: 0; border-radius: 14px; padding: 13px 10px;
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 2px 8px rgba(74, 44, 42, 0.08);
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.on { background: var(--ink); color: #fff; }
+  .row3 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .row3 button { font-size: 0.9rem; padding: 11px 6px; }
+
+  #win {
+    position: fixed; inset: 0; z-index: 20;
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  #win.on { display: flex; }
+  #win .card {
+    pointer-events: auto;
+    background: var(--card); border-radius: 22px; padding: 18px 20px 16px;
+    width: min(92vw, 420px); text-align: center;
+    box-shadow: 0 12px 40px rgba(74, 44, 42, 0.28);
+    animation: rise 0.45s cubic-bezier(.2,1.3,.5,1) 0.5s both;
+  }
+  @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #win h2 { margin: 0 0 4px; font-size: 1.35rem; }
+  #win p { margin: 4px 0; color: var(--soft); }
+  #win .love { color: var(--accent-dark); font-weight: 700; font-size: 1.05rem; margin: 8px 0 12px; }
+  #win button { width: 100%; }
+
+  .confetti {
+    position: fixed; top: -40px; z-index: 15; pointer-events: none;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(var(--rot)); opacity: 0.9; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="title">🐾 Puppy Puzzle</h1>
+  <div class="sub" id="sub">Fetching a good dog…</div>
+</header>
+
+<div class="stats">
+  <div class="stat"><b id="moves">0</b><span>Moves</span></div>
+  <div class="stat"><b id="time">0:00</b><span>Time</span></div>
+  <div class="stat"><b id="best">–</b><span>Best</span></div>
+  <div class="stat"><b id="met">0</b><span>Dogs met</span></div>
+</div>
+
+<div id="board">
+  <div id="peek"><img alt=""></div>
+  <div id="loading"><div class="paw">🐕</div><div id="loadmsg">Fetching a good dog…</div></div>
+</div>
+
+<div class="controls">
+  <button class="primary" id="newdog">New dog 🐶</button>
+  <button id="peekbtn">Hold to peek 👀</button>
+  <div class="row3">
+    <button id="size3" class="on">Easy 3×3</button>
+    <button id="size4">Tricky 4×4</button>
+    <button id="nums">Numbers</button>
+  </div>
+</div>
+
+<div id="win">
+  <div class="card">
+    <h2 id="winTitle">Good dog! 🎉</h2>
+    <p id="winStats"></p>
+    <div class="love" id="winLove"></div>
+    <button class="primary" id="again">Another dog 🐶</button>
+  </div>
+</div>
+
+<script>
+// ---- Personalise here -------------------------------------------------
+const CONFIG = {
+  title: "🐾 Puppy Puzzle",
+  // Shown each time she solves a puzzle (picked at random)
+  loveNotes: [
+    "Happy anniversary, my love ❤️",
+    "Every year with you is my favourite ❤️",
+    "Still the best decision I ever made ❤️",
+    "Love you more than dogs love walks 🐕❤️",
+    "Here's to many more years (and many more dogs) ❤️"
+  ]
+};
+// -----------------------------------------------------------------------
+
+const $ = id => document.getElementById(id);
+const board = $("board");
+let n = 3, state = [], tiles = [], blank = 0;
+let moves = 0, seconds = 0, timer = null, playing = false;
+let imgUrl = null, breed = "", loadToken = 0;
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+$("title").textContent = CONFIG.title;
+$("met").textContent = store.get("pp_met", 0);
+if (store.get("pp_nums", false)) { board.classList.add("show-nums"); $("nums").classList.add("on"); }
+n = store.get("pp_size", 3) === 4 ? 4 : 3;
+syncSizeButtons();
+
+function syncSizeButtons() {
+  $("size3").classList.toggle("on", n === 3);
+  $("size4").classList.toggle("on", n === 4);
+  const b = store.get("pp_best" + n, null);
+  $("best").textContent = b === null ? "–" : b;
+}
+
+function breedFromUrl(url) {
+  const m = /\/breeds\/([^/]+)\//.exec(url);
+  if (!m) return "";
+  return m[1].split("-").reverse()
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+function preload(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => (im.naturalWidth >= 250 && im.naturalHeight >= 250) ? res(url) : rej(new Error("small"));
+    im.onerror = () => rej(new Error("img"));
+    im.src = url;
+  });
+}
+
+async function fetchDog() {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await fetch("https://dog.ceo/api/breeds/image/random", { cache: "no-store" });
+      const j = await r.json();
+      if (j.status !== "success") throw new Error("api");
+      return await preload(j.message);
+    } catch (e) { /* try again */ }
+  }
+  return null;
+}
+
+async function newDog() {
+  const token = ++loadToken;
+  stopTimer();
+  playing = false;
+  $("win").classList.remove("on");
+  $("loadmsg").textContent = "Fetching a good dog…";
+  $("loading").classList.add("on");
+  $("sub").textContent = "Fetching a good dog…";
+  const url = await fetchDog();
+  if (token !== loadToken) return;
+  imgUrl = url;
+  breed = url ? breedFromUrl(url) : "";
+  $("peek").querySelector("img").src = url || "";
+  board.classList.toggle("noimg", !url);
+  $("sub").textContent = url
+    ? (breed ? "Meet the " + breed : "Meet today's dog")
+    : "No signal for dogs — numbers for now. Tap New dog to retry.";
+  $("loading").classList.remove("on");
+  start();
+}
+
+function start() {
+  stopTimer();
+  moves = 0; seconds = 0; playing = true;
+  $("moves").textContent = "0";
+  $("time").textContent = "0:00";
+  $("win").classList.remove("on");
+  board.classList.remove("solved");
+  build();
+  shuffle();
+  render();
+}
+
+function build() {
+  tiles.forEach(t => t.remove());
+  tiles = [];
+  const total = n * n;
+  for (let id = 0; id < total; id++) {
+    const r = Math.floor(id / n), c = id % n;
+    const t = document.createElement("div");
+    t.className = "tile" + (id === total - 1 ? " last" : "");
+    t.style.width = t.style.height = (100 / n) + "%";
+    if (imgUrl) {
+      const im = document.createElement("img");
+      im.src = imgUrl; im.alt = "";
+      im.style.width = im.style.height = (n * 100) + "%";
+      im.style.left = (-c * 100) + "%";
+      im.style.top = (-r * 100) + "%";
+      t.appendChild(im);
+    } else {
+      t.append(id === total - 1 ? "🐾" : String(id + 1));
+    }
+    const num = document.createElement("span");
+    num.className = "num"; num.textContent = id + 1;
+    t.appendChild(num);
+    t.addEventListener("pointerdown", e => { e.preventDefault(); tap(id); });
+    board.appendChild(t);
+    tiles.push(t);
+  }
+  state = Array.from({ length: total }, (_, i) => i);
+  blank = total - 1;
+}
+
+function neighbours(pos) {
+  const r = Math.floor(pos / n), c = pos % n, out = [];
+  if (r > 0) out.push(pos - n);
+  if (r < n - 1) out.push(pos + n);
+  if (c > 0) out.push(pos - 1);
+  if (c < n - 1) out.push(pos + 1);
+  return out;
+}
+
+function swapWithBlank(pos) {
+  state[blank] = state[pos];
+  state[pos] = n * n - 1;
+  blank = pos;
+}
+
+function shuffle() {
+  // Random legal moves from the solved state, so it is always solvable
+  let prev = -1;
+  const steps = n === 3 ? 120 : 300;
+  do {
+    for (let i = 0; i < steps; i++) {
+      const opts = neighbours(blank).filter(p => p !== prev);
+      const pick = opts[Math.floor(Math.random() * opts.length)];
+      prev = blank;
+      swapWithBlank(pick);
+    }
+  } while (isSolved());
+}
+
+function isSolved() { return state.every((id, pos) => id === pos); }
+
+function render() {
+  state.forEach((id, pos) => {
+    const r = Math.floor(pos / n), c = pos % n;
+    tiles[id].style.transform = "translate(" + (c * 100) + "%," + (r * 100) + "%)";
+  });
+}
+
+function tap(id) {
+  if (!playing) return;
+  const pos = state.indexOf(id);
+  if (pos === blank) return;
+  const r = Math.floor(pos / n), c = pos % n;
+  const br = Math.floor(blank / n), bc = blank % n;
+  if (r !== br && c !== bc) return;
+  // Slide the whole line between the tapped tile and the gap
+  const step = r === br ? (c < bc ? -1 : 1) : (r < br ? -n : n);
+  let count = 0;
+  while (blank !== pos) { swapWithBlank(blank + step); count++; }
+  moves += count;
+  $("moves").textContent = moves;
+  if (!timer) startTimer();
+  if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+  render();
+  if (isSolved()) win();
+}
+
+function startTimer() {
+  timer = setInterval(() => {
+    seconds++;
+    $("time").textContent = fmt(seconds);
+  }, 1000);
+}
+function stopTimer() { clearInterval(timer); timer = null; }
+function fmt(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+function win() {
+  playing = false;
+  stopTimer();
+  board.classList.add("solved");
+  const best = store.get("pp_best" + n, null);
+  const isBest = best === null || moves < best;
+  if (isBest) store.set("pp_best" + n, moves);
+  const met = store.get("pp_met", 0) + 1;
+  store.set("pp_met", met);
+  $("met").textContent = met;
+  syncSizeButtons();
+  $("winTitle").textContent = breed ? "You met the " + breed + "! 🎉" : "Good dog! 🎉";
+  $("winStats").textContent = moves + " moves in " + fmt(seconds) + (isBest ? " — new best!" : "");
+  $("winLove").textContent = CONFIG.loveNotes[Math.floor(Math.random() * CONFIG.loveNotes.length)];
+  $("win").classList.add("on");
+  confetti();
+}
+
+function confetti() {
+  const bits = ["❤️", "🐾", "💕", "🦴", "🐶", "💖"];
+  for (let i = 0; i < 36; i++) {
+    const s = document.createElement("div");
+    s.className = "confetti";
+    s.textContent = bits[i % bits.length];
+    s.style.left = (Math.random() * 100) + "vw";
+    s.style.fontSize = (16 + Math.random() * 18) + "px";
+    s.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+    s.style.animationDuration = (2.2 + Math.random() * 2.2) + "s";
+    s.style.animationDelay = (Math.random() * 0.8) + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 5500);
+  }
+}
+
+// ---- Controls ----
+$("newdog").addEventListener("click", newDog);
+$("again").addEventListener("click", newDog);
+
+function setSize(size) {
+  if (n === size) return;
+  n = size; store.set("pp_size", n);
+  syncSizeButtons();
+  if (!$("loading").classList.contains("on")) start();
+}
+$("size3").addEventListener("click", () => setSize(3));
+$("size4").addEventListener("click", () => setSize(4));
+
+$("nums").addEventListener("click", () => {
+  const on = board.classList.toggle("show-nums");
+  $("nums").classList.toggle("on", on);
+  store.set("pp_nums", on);
+});
+
+const peekBtn = $("peekbtn");
+const peekOn = e => { e.preventDefault(); if (imgUrl && playing) $("peek").classList.add("on"); };
+const peekOff = () => $("peek").classList.remove("on");
+peekBtn.addEventListener("pointerdown", peekOn);
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => peekBtn.addEventListener(ev, peekOff));
+peekBtn.addEventListener("contextmenu", e => e.preventDefault());
+
+newDog();
+</script>
+</body>
+</html>
