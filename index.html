@@ -17,7 +17,7 @@
     --board: #f6d9c9;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -49,6 +49,7 @@
     position: relative;
     width: min(92vw, 62vh, 480px);
     aspect-ratio: 1;
+    touch-action: none;
     background: var(--board);
     border-radius: 18px;
     padding: 0;
